@@ -60,6 +60,10 @@ class DataGenerator {
         return this.generateDate(field.rule, rng);
       case 'enum':
         return this.generateEnum(field.rule, rng);
+      case 'object':
+        return this.generateObject(field.rule, rng);
+      case 'array':
+        return this.generateArray(field.rule, rng);
       default:
         return null;
     }
@@ -395,6 +399,35 @@ class DataGenerator {
 
   generateEnum(rule, rng) {
     return rng.randomWeightedChoice(rule.options, rule.weights);
+  }
+
+  generateObject(rule, rng) {
+    const result = {};
+    rule.fields.forEach(field => {
+      if (field.nullable && rng.random() < field.nullProbability) {
+        result[field.name] = null;
+      } else {
+        result[field.name] = this.generateField(field, rng);
+      }
+    });
+    return result;
+  }
+
+  generateArray(rule, rng) {
+    const count = rng.randomInt(rule.minItems, rule.maxItems);
+    const result = [];
+    for (let i = 0; i < count; i++) {
+      if (rule.itemType === 'object') {
+        result.push(this.generateObject(rule.itemRule, rng));
+      } else {
+        const itemField = {
+          type: rule.itemType,
+          rule: rule.itemRule
+        };
+        result.push(this.generateField(itemField, rng));
+      }
+    }
+    return result;
   }
 }
 

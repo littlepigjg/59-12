@@ -146,7 +146,9 @@ router.get('/types', (req, res) => {
         { value: 'number', label: '数字', icon: '🔢' },
         { value: 'boolean', label: '布尔值', icon: '✅' },
         { value: 'date', label: '日期', icon: '📅' },
-        { value: 'enum', label: '枚举', icon: '📋' }
+        { value: 'enum', label: '枚举', icon: '📋' },
+        { value: 'object', label: '对象', icon: '📦' },
+        { value: 'array', label: '数组', icon: '📚' }
       ],
       formats: [
         { value: 'chineseName', label: '中文名' },
@@ -236,6 +238,62 @@ router.get('/templates', (req, res) => {
           { name: 'salary', type: 'number', label: '月薪', rule: { min: 5000, max: 80000, decimal: 2 } },
           { name: 'entryDate', type: 'date', label: '入职日期', rule: { format: 'YYYY-MM-DD' } },
           { name: 'isFullTime', type: 'boolean', label: '是否全职', rule: { probability: 0.95 } }
+        ]
+      },
+      {
+        name: 'userDetail',
+        label: '用户详情(嵌套)',
+        icon: '🏠',
+        fields: [
+          { name: 'id', type: 'number', label: '用户ID', rule: { min: 1, max: 99999 } },
+          { name: 'username', type: 'string', label: '用户名', rule: { format: 'englishName', minLength: 4, maxLength: 12 } },
+          { name: 'name', type: 'string', label: '姓名', rule: { format: 'chineseName' } },
+          { name: 'email', type: 'string', label: '邮箱', rule: { format: 'email' } },
+          { name: 'phone', type: 'string', label: '手机号', rule: { format: 'phone' } },
+          {
+            name: 'address',
+            type: 'object',
+            label: '地址信息',
+            rule: {
+              fields: [
+                { name: 'province', type: 'string', label: '省份', rule: { minLength: 2, maxLength: 10 } },
+                { name: 'city', type: 'string', label: '城市', rule: { minLength: 2, maxLength: 10 } },
+                { name: 'district', type: 'string', label: '区县', rule: { minLength: 2, maxLength: 10 } },
+                { name: 'street', type: 'string', label: '街道', rule: { minLength: 5, maxLength: 30 } },
+                { name: 'zipCode', type: 'number', label: '邮编', rule: { min: 100000, max: 999999, decimal: 0 } }
+              ]
+            }
+          },
+          {
+            name: 'orders',
+            type: 'array',
+            label: '订单列表',
+            rule: {
+              itemType: 'object',
+              minItems: 1,
+              maxItems: 5,
+              itemRule: {
+                fields: [
+                  { name: 'orderId', type: 'string', label: '订单号', rule: { pattern: 'ORD{8}d', prefix: '' } },
+                  { name: 'amount', type: 'number', label: '订单金额', rule: { min: 10, max: 9999, decimal: 2 } },
+                  { name: 'status', type: 'enum', label: '订单状态', rule: { options: ['待支付', '已支付', '已发货', '已完成', '已取消'] } },
+                  { name: 'createTime', type: 'date', label: '下单时间', rule: { format: 'YYYY-MM-DD HH:mm:ss' } }
+                ]
+              }
+            }
+          },
+          {
+            name: 'tags',
+            type: 'array',
+            label: '用户标签',
+            rule: {
+              itemType: 'string',
+              minItems: 0,
+              maxItems: 5,
+              itemRule: { format: null, minLength: 2, maxLength: 10, options: ['VIP', '新用户', '活跃用户', '沉睡用户', '高价值', '优质客户', '普通用户'] }
+            }
+          },
+          { name: 'createdAt', type: 'date', label: '注册时间', rule: { format: 'YYYY-MM-DD HH:mm:ss' } }
         ]
       }
     ]

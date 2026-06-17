@@ -1,6 +1,6 @@
 class ModelParser {
   constructor() {
-    this.validTypes = ['string', 'number', 'boolean', 'date', 'enum', 'reference'];
+    this.validTypes = ['string', 'number', 'boolean', 'date', 'enum', 'reference', 'object', 'array'];
     this.validFormats = [
       'chineseName', 'englishName', 'email', 'phone', 'idCard',
       'address', 'company', 'title', 'sentence', 'paragraph',
@@ -86,6 +86,10 @@ class ModelParser {
         return this.parseEnumRule(parsedRule, fieldName);
       case 'reference':
         return this.parseReferenceRule(parsedRule, fieldName);
+      case 'object':
+        return this.parseObjectRule(parsedRule, fieldName);
+      case 'array':
+        return this.parseArrayRule(parsedRule, fieldName);
       default:
         return parsedRule;
     }
@@ -184,6 +188,64 @@ class ModelParser {
       field: rule.field,
       unique: rule.unique || false
     };
+  }
+
+  parseObjectRule(rule, fieldName) {
+    if (!rule.fields || !Array.isArray(rule.fields)) {
+      throw new Error(`对象类型字段 ${fieldName} 必须包含 fields 数组`);
+    }
+
+    if (rule.fields.length === 0) {
+      throw new Error(`对象类型字段 ${fieldName} 的 fields 数组不能为空`);
+    }
+
+    const parsedFields = rule.fields.map((field, index) => {
+      return this.parseField(field, index);
+    });
+
+    const fieldNames = parsedFields.map(f => f.name);
+    const duplicates = fieldNames.filter((name, index) => fieldNames.indexOf(name) !== index);
+    if (duplicates.length > 0) {
+      throw new Error(`对象 ${fieldName} 中存在重复的字段名: ${duplicates.join(', ')}`);
+    }
+
+    return {
+      fields: parsedFields
+    };
+  }
+
+  parseArrayRule(rule, fieldName) {
+    if (!rule.itemType || !this.validTypes.includes(rule.itemType)) {
+      throw new Error(`数组类型字段 ${fieldName} 必须指定有效的 itemType`);
+    }
+
+    const minItems = rule.minItems !== undefined ? Number(rule.minItems) : 1;
+    const maxItems = rule.maxItems !== undefined ? Number(rule.maxItems) : 5;
+
+    if (minItems < 0) {
+      throw new Error(`数组类型字段 ${fieldName} 的 minItems 不能小于 0`);
+    }
+
+    if (maxItems < minItems) {
+      throw new Error(`数组类型字段 ${fieldName} 的 maxItems 不能小于 minItems`);
+    }
+
+    const result = {
+      itemType: rule.itemType,
+      minItems: minItems,
+      maxItems: maxItems
+    };
+
+    if (rule.itemType === 'object') {
+      if (!rule.itemRule || !rule.itemRule.fields || !Array.isArray(rule.itemRule.fields)) {
+        throw new Error(`对象数组类型字段 ${fieldName} 必须在 itemRule 中指定 fields`);
+      }
+      result.itemRule = this.parseObjectRule(rule.itemRule, fieldName + ' item');
+    } else {
+      result.itemRule = this.parseRule(rule.itemRule || {}, rule.itemType, fieldName + ' item');
+    }
+
+    return result;
   }
 }
 

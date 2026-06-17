@@ -146,6 +146,26 @@ Content-Type: application/json
             options: [],
             weights: []
           };
+        case 'object':
+          return {
+            fields: [
+              {
+                name: 'field_1',
+                label: '字段1',
+                type: 'string',
+                rule: getDefaultRule('string'),
+                nullable: false,
+                nullProbability: 0
+              }
+            ]
+          };
+        case 'array':
+          return {
+            itemType: 'string',
+            minItems: 1,
+            maxItems: 5,
+            itemRule: getDefaultRule('string')
+          };
         default:
           return {};
       }
@@ -189,13 +209,59 @@ Content-Type: application/json
       }
     };
 
+    const addObjectField = (fields) => {
+      const newField = {
+        name: `field_${fields.length + 1}`,
+        label: `字段${fields.length + 1}`,
+        type: 'string',
+        rule: getDefaultRule('string'),
+        nullable: false,
+        nullProbability: 0
+      };
+      fields.push(newField);
+    };
+
+    const removeObjectField = (fields, index) => {
+      ElMessageBox.confirm('确定要删除这个子字段吗？', '提示', {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }).then(() => {
+        fields.splice(index, 1);
+        ElMessage.success('子字段已删除');
+      }).catch(() => {});
+    };
+
+    const onArrayItemTypeChange = (field, newItemType) => {
+      if (field) {
+        if (newItemType === 'object') {
+          field.rule.itemRule = {
+            fields: [
+              {
+                name: 'field_1',
+                label: '字段1',
+                type: 'string',
+                rule: getDefaultRule('string'),
+                nullable: false,
+                nullProbability: 0
+              }
+            ]
+          };
+        } else {
+          field.rule.itemRule = getDefaultRule(newItemType);
+        }
+      }
+    };
+
     const getTypeIcon = (type) => {
       const icons = {
         string: '📝',
         number: '🔢',
         boolean: '✅',
         date: '📅',
-        enum: '📋'
+        enum: '📋',
+        object: '📦',
+        array: '📚'
       };
       return icons[type] || '❓';
     };
@@ -206,7 +272,9 @@ Content-Type: application/json
         number: '数字',
         boolean: '布尔值',
         date: '日期',
-        enum: '枚举'
+        enum: '枚举',
+        object: '对象',
+        array: '数组'
       };
       return labels[type] || type;
     };
@@ -224,6 +292,9 @@ Content-Type: application/json
       }
       if (typeof value === 'number') {
         return value.toLocaleString();
+      }
+      if (typeof value === 'object') {
+        return JSON.stringify(value);
       }
       return value;
     };
@@ -647,7 +718,10 @@ Content-Type: application/json
       onPageSizeChange,
       exportJSON,
       exportCSV,
-      applyTemplate
+      applyTemplate,
+      addObjectField,
+      removeObjectField,
+      onArrayItemTypeChange
     };
   }
 });

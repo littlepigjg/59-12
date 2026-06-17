@@ -277,6 +277,340 @@
                         </div>
                       </el-form-item>
                     </template>
+
+                    <template v-if="currentField.type === 'object'">
+                      <el-form-item label="子字段">
+                        <div class="nested-fields-section">
+                          <div class="nested-fields-header">
+                            <span class="nested-fields-title">
+                              <el-icon><Folder /></el-icon>
+                              对象包含 {{ currentField.rule.fields.length }} 个子字段
+                            </span>
+                            <el-button type="primary" size="small" @click="addObjectField(currentField.rule.fields)">
+                              <el-icon><Plus /></el-icon>
+                              添加子字段
+                            </el-button>
+                          </div>
+                          <div class="nested-field-list">
+                            <div
+                              v-for="(subField, subIdx) in currentField.rule.fields"
+                              :key="subIdx"
+                              class="nested-field-item"
+                            >
+                              <div class="nested-field-header">
+                                <span class="field-type-badge" :class="`type-${subField.type}`">
+                                  {{ getTypeIcon(subField.type) }} {{ getTypeLabel(subField.type) }}
+                                </span>
+                                <el-button
+                                  type="danger"
+                                  size="small"
+                                  text
+                                  @click="removeObjectField(currentField.rule.fields, subIdx)"
+                                >
+                                  <el-icon><Delete /></el-icon>
+                                </el-button>
+                              </div>
+                              <div class="nested-field-body">
+                                <el-form :model="subField" label-width="80px" size="small">
+                                  <el-form-item label="字段名">
+                                    <el-input v-model="subField.name" placeholder="字段名" />
+                                  </el-form-item>
+                                  <el-form-item label="显示标签">
+                                    <el-input v-model="subField.label" placeholder="显示标签" />
+                                  </el-form-item>
+                                  <el-form-item label="类型">
+                                    <el-select v-model="subField.type" @change="() => { subField.rule = getDefaultRule(subField.type) }" style="width: 100%;">
+                                      <el-option
+                                        v-for="type in fieldTypes.filter(t => t.value !== 'object' && t.value !== 'array')"
+                                        :key="type.value"
+                                        :label="`${type.icon} ${type.label}`"
+                                        :value="type.value"
+                                      />
+                                    </el-select>
+                                  </el-form-item>
+                                  <el-form-item label="允许为空">
+                                    <el-switch v-model="subField.nullable" />
+                                  </el-form-item>
+                                  <el-form-item v-if="subField.nullable" label="空值概率">
+                                    <el-slider v-model="subField.nullProbability" :min="0" :max="1" :step="0.05" show-input size="small" />
+                                  </el-form-item>
+
+                                  <template v-if="subField.type === 'string'">
+                                    <el-form-item label="格式">
+                                      <el-select v-model="subField.rule.format" placeholder="选择格式" clearable style="width: 100%;">
+                                        <el-option
+                                          v-for="fmt in formats"
+                                          :key="fmt.value"
+                                          :label="fmt.label"
+                                          :value="fmt.value"
+                                        />
+                                      </el-select>
+                                    </el-form-item>
+                                    <el-form-item v-if="subField.rule.format === 'custom'" label="正则模式">
+                                      <el-input v-model="subField.rule.pattern" placeholder="如：USER-{4}d" />
+                                    </el-form-item>
+                                    <el-form-item label="最小长度">
+                                      <el-input-number v-model="subField.rule.minLength" :min="0" :max="1000" style="width: 100%;" />
+                                    </el-form-item>
+                                    <el-form-item label="最大长度">
+                                      <el-input-number v-model="subField.rule.maxLength" :min="1" :max="1000" style="width: 100%;" />
+                                    </el-form-item>
+                                  </template>
+
+                                  <template v-if="subField.type === 'number'">
+                                    <el-form-item label="最小值">
+                                      <el-input-number v-model="subField.rule.min" style="width: 100%;" />
+                                    </el-form-item>
+                                    <el-form-item label="最大值">
+                                      <el-input-number v-model="subField.rule.max" style="width: 100%;" />
+                                    </el-form-item>
+                                    <el-form-item label="小数位数">
+                                      <el-input-number v-model="subField.rule.decimal" :min="0" :max="10" style="width: 100%;" />
+                                    </el-form-item>
+                                  </template>
+
+                                  <template v-if="subField.type === 'boolean'">
+                                    <el-form-item label="true概率">
+                                      <el-slider v-model="subField.rule.probability" :min="0" :max="1" :step="0.05" show-input size="small" />
+                                    </el-form-item>
+                                  </template>
+
+                                  <template v-if="subField.type === 'date'">
+                                    <el-form-item label="输出格式">
+                                      <el-select v-model="subField.rule.format" style="width: 100%;">
+                                        <el-option label="YYYY-MM-DD HH:mm:ss" value="YYYY-MM-DD HH:mm:ss" />
+                                        <el-option label="YYYY-MM-DD" value="YYYY-MM-DD" />
+                                      </el-select>
+                                    </el-form-item>
+                                  </template>
+
+                                  <template v-if="subField.type === 'enum'">
+                                    <el-form-item label="可选值">
+                                      <el-select
+                                        v-model="subField.rule.options"
+                                        multiple
+                                        filterable
+                                        allow-create
+                                        default-first-option
+                                        placeholder="输入后回车添加"
+                                        style="width: 100%;"
+                                      />
+                                    </el-form-item>
+                                  </template>
+                                </el-form>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </el-form-item>
+                    </template>
+
+                    <template v-if="currentField.type === 'array'">
+                      <el-form-item label="数组元素类型">
+                        <el-select v-model="currentField.rule.itemType" @change="onArrayItemTypeChange(currentField, $event)" style="width: 100%;">
+                          <el-option
+                            v-for="type in fieldTypes.filter(t => t.value !== 'array')"
+                            :key="type.value"
+                            :label="`${type.icon} ${type.label}`"
+                            :value="type.value"
+                          />
+                        </el-select>
+                      </el-form-item>
+
+                      <el-form-item label="最少元素数">
+                        <el-input-number v-model="currentField.rule.minItems" :min="0" :max="1000" style="width: 100%;" />
+                      </el-form-item>
+
+                      <el-form-item label="最多元素数">
+                        <el-input-number v-model="currentField.rule.maxItems" :min="1" :max="10000" style="width: 100%;" />
+                      </el-form-item>
+
+                      <el-divider>元素生成规则</el-divider>
+
+                      <template v-if="currentField.rule.itemType === 'string'">
+                        <el-form-item label="格式">
+                          <el-select v-model="currentField.rule.itemRule.format" placeholder="选择格式" clearable style="width: 100%;">
+                            <el-option
+                              v-for="fmt in formats"
+                              :key="fmt.value"
+                              :label="fmt.label"
+                              :value="fmt.value"
+                            />
+                          </el-select>
+                        </el-form-item>
+                        <el-form-item v-if="currentField.rule.itemRule.format === 'custom'" label="正则模式">
+                          <el-input v-model="currentField.rule.itemRule.pattern" placeholder="如：USER-{4}d" />
+                        </el-form-item>
+                        <el-form-item label="最小长度">
+                          <el-input-number v-model="currentField.rule.itemRule.minLength" :min="0" :max="1000" style="width: 100%;" />
+                        </el-form-item>
+                        <el-form-item label="最大长度">
+                          <el-input-number v-model="currentField.rule.itemRule.maxLength" :min="1" :max="1000" style="width: 100%;" />
+                        </el-form-item>
+                      </template>
+
+                      <template v-if="currentField.rule.itemType === 'number'">
+                        <el-form-item label="最小值">
+                          <el-input-number v-model="currentField.rule.itemRule.min" style="width: 100%;" />
+                        </el-form-item>
+                        <el-form-item label="最大值">
+                          <el-input-number v-model="currentField.rule.itemRule.max" style="width: 100%;" />
+                        </el-form-item>
+                        <el-form-item label="小数位数">
+                          <el-input-number v-model="currentField.rule.itemRule.decimal" :min="0" :max="10" style="width: 100%;" />
+                        </el-form-item>
+                      </template>
+
+                      <template v-if="currentField.rule.itemType === 'boolean'">
+                        <el-form-item label="true概率">
+                          <el-slider v-model="currentField.rule.itemRule.probability" :min="0" :max="1" :step="0.05" show-input />
+                        </el-form-item>
+                      </template>
+
+                      <template v-if="currentField.rule.itemType === 'date'">
+                        <el-form-item label="输出格式">
+                          <el-select v-model="currentField.rule.itemRule.format" style="width: 100%;">
+                            <el-option label="YYYY-MM-DD HH:mm:ss" value="YYYY-MM-DD HH:mm:ss" />
+                            <el-option label="YYYY-MM-DD" value="YYYY-MM-DD" />
+                          </el-select>
+                        </el-form-item>
+                      </template>
+
+                      <template v-if="currentField.rule.itemType === 'enum'">
+                        <el-form-item label="可选值">
+                          <el-select
+                            v-model="currentField.rule.itemRule.options"
+                            multiple
+                            filterable
+                            allow-create
+                            default-first-option
+                            placeholder="输入后回车添加选项"
+                            style="width: 100%;"
+                          />
+                        </el-form-item>
+                      </template>
+
+                      <template v-if="currentField.rule.itemType === 'object'">
+                        <el-form-item label="对象子字段">
+                          <div class="nested-fields-section">
+                            <div class="nested-fields-header">
+                              <span class="nested-fields-title">
+                                <el-icon><Folder /></el-icon>
+                                数组元素包含 {{ currentField.rule.itemRule.fields.length }} 个子字段
+                              </span>
+                              <el-button type="primary" size="small" @click="addObjectField(currentField.rule.itemRule.fields)">
+                                <el-icon><Plus /></el-icon>
+                                添加子字段
+                              </el-button>
+                            </div>
+                            <div class="nested-field-list">
+                              <div
+                                v-for="(subField, subIdx) in currentField.rule.itemRule.fields"
+                                :key="subIdx"
+                                class="nested-field-item"
+                              >
+                                <div class="nested-field-header">
+                                  <span class="field-type-badge" :class="`type-${subField.type}`">
+                                    {{ getTypeIcon(subField.type) }} {{ getTypeLabel(subField.type) }}
+                                  </span>
+                                  <el-button
+                                    type="danger"
+                                    size="small"
+                                    text
+                                    @click="removeObjectField(currentField.rule.itemRule.fields, subIdx)"
+                                  >
+                                    <el-icon><Delete /></el-icon>
+                                  </el-button>
+                                </div>
+                                <div class="nested-field-body">
+                                  <el-form :model="subField" label-width="80px" size="small">
+                                    <el-form-item label="字段名">
+                                      <el-input v-model="subField.name" placeholder="字段名" />
+                                    </el-form-item>
+                                    <el-form-item label="显示标签">
+                                      <el-input v-model="subField.label" placeholder="显示标签" />
+                                    </el-form-item>
+                                    <el-form-item label="类型">
+                                      <el-select v-model="subField.type" @change="() => { subField.rule = getDefaultRule(subField.type) }" style="width: 100%;">
+                                        <el-option
+                                          v-for="type in fieldTypes.filter(t => t.value !== 'object' && t.value !== 'array')"
+                                          :key="type.value"
+                                          :label="`${type.icon} ${type.label}`"
+                                          :value="type.value"
+                                        />
+                                      </el-select>
+                                    </el-form-item>
+                                    <el-form-item label="允许为空">
+                                      <el-switch v-model="subField.nullable" />
+                                    </el-form-item>
+                                    <el-form-item v-if="subField.nullable" label="空值概率">
+                                      <el-slider v-model="subField.nullProbability" :min="0" :max="1" :step="0.05" show-input size="small" />
+                                    </el-form-item>
+
+                                    <template v-if="subField.type === 'string'">
+                                      <el-form-item label="格式">
+                                        <el-select v-model="subField.rule.format" placeholder="选择格式" clearable style="width: 100%;">
+                                          <el-option
+                                            v-for="fmt in formats"
+                                            :key="fmt.value"
+                                            :label="fmt.label"
+                                            :value="fmt.value"
+                                          />
+                                        </el-select>
+                                      </el-form-item>
+                                      <el-form-item label="最小长度">
+                                        <el-input-number v-model="subField.rule.minLength" :min="0" :max="1000" style="width: 100%;" />
+                                      </el-form-item>
+                                      <el-form-item label="最大长度">
+                                        <el-input-number v-model="subField.rule.maxLength" :min="1" :max="1000" style="width: 100%;" />
+                                      </el-form-item>
+                                    </template>
+
+                                    <template v-if="subField.type === 'number'">
+                                      <el-form-item label="最小值">
+                                        <el-input-number v-model="subField.rule.min" style="width: 100%;" />
+                                      </el-form-item>
+                                      <el-form-item label="最大值">
+                                        <el-input-number v-model="subField.rule.max" style="width: 100%;" />
+                                      </el-form-item>
+                                    </template>
+
+                                    <template v-if="subField.type === 'boolean'">
+                                      <el-form-item label="true概率">
+                                        <el-slider v-model="subField.rule.probability" :min="0" :max="1" :step="0.05" show-input size="small" />
+                                      </el-form-item>
+                                    </template>
+
+                                    <template v-if="subField.type === 'date'">
+                                      <el-form-item label="输出格式">
+                                        <el-select v-model="subField.rule.format" style="width: 100%;">
+                                          <el-option label="YYYY-MM-DD HH:mm:ss" value="YYYY-MM-DD HH:mm:ss" />
+                                          <el-option label="YYYY-MM-DD" value="YYYY-MM-DD" />
+                                        </el-select>
+                                      </el-form-item>
+                                    </template>
+
+                                    <template v-if="subField.type === 'enum'">
+                                      <el-form-item label="可选值">
+                                        <el-select
+                                          v-model="subField.rule.options"
+                                          multiple
+                                          filterable
+                                          allow-create
+                                          default-first-option
+                                          placeholder="输入后回车添加"
+                                          style="width: 100%;"
+                                        />
+                                      </el-form-item>
+                                    </template>
+                                  </el-form>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </el-form-item>
+                      </template>
+                    </template>
                   </el-form>
                 </el-card>
               </div>

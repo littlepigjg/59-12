@@ -3,29 +3,60 @@ class DataConverter {
     return pretty ? JSON.stringify(data, null, 2) : JSON.stringify(data);
   }
 
+  static flattenFields(fields, prefix = '') {
+    const result = [];
+    fields.forEach(field => {
+      const fullName = prefix ? `${prefix}.${field.name}` : field.name;
+      const fullLabel = prefix ? `${prefix}.${field.label || field.name}` : (field.label || field.name);
+
+      if (field.type === 'object' && field.rule && field.rule.fields) {
+        result.push(...this.flattenFields(field.rule.fields, fullLabel));
+      } else if (field.type === 'array') {
+        result.push({ name: fullName, label: fullLabel, type: field.type });
+      } else {
+        result.push({ name: fullName, label: fullLabel, type: field.type });
+      }
+    });
+    return result;
+  }
+
+  static getNestedValue(obj, path) {
+    return path.split('.').reduce((current, key) => {
+      return current && current[key] !== undefined ? current[key] : null;
+    }, obj);
+  }
+
+  static formatCSVValue(value) {
+    if (value === null || value === undefined) {
+      return '';
+    }
+    if (typeof value === 'object') {
+      value = JSON.stringify(value);
+    }
+    if (typeof value === 'string') {
+      value = value.replace(/"/g, '""');
+      if (value.includes(',') || value.includes('\n') || value.includes('"')) {
+        value = `"${value}"`;
+      }
+    }
+    return value;
+  }
+
   static toCSV(data, fields, includeBOM = true) {
     if (!Array.isArray(data) || data.length === 0) {
       return includeBOM ? '\uFEFF' : '';
     }
 
-    const headers = fields.map(f => f.label || f.name);
-    const fieldNames = fields.map(f => f.name);
+    const flatFields = this.flattenFields(fields);
+    const headers = flatFields.map(f => f.label);
+    const fieldPaths = flatFields.map(f => f.name);
 
     let csv = headers.join(',') + '\n';
 
     data.forEach(row => {
-      const values = fieldNames.map(name => {
-        let value = row[name];
-        if (value === null || value === undefined) {
-          return '';
-        }
-        if (typeof value === 'string') {
-          value = value.replace(/"/g, '""');
-          if (value.includes(',') || value.includes('\n') || value.includes('"')) {
-            value = `"${value}"`;
-          }
-        }
-        return value;
+      const values = fieldPaths.map(path => {
+        const value = this.getNestedValue(row, path);
+        return this.formatCSVValue(value);
       });
       csv += values.join(',') + '\n';
     });
